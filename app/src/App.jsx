@@ -18,7 +18,8 @@ function App() {
   }, [eventos])
 
   const registrar = (tipo, campos) => {
-    setEventos(atuais => [...atuais, criarEvento(tipo, campos)])
+    const evento = criarEvento(tipo, campos)
+    setEventos(atuais => [...atuais, evento])
   }
   
   const tarefas = tarefasAtivas(eventos)

@@ -1,61 +1,107 @@
-# Contrato de dados — Rotina
+# Contrato de dados — Quadrito
 
-**Versão do esquema:** 1
-**Escopo:** MVP (tarefas e sessões) e Fase 2 (hábitos)
+**Versão do esquema:** 3
+**Escopo:** MVP (tarefas, tags e sessões) e Fase 2 (hábitos)
 
-Este documento define quais dados o app gera e como o pipeline deve interpretá-los. O app é a fonte; o pipeline (Airflow, Spark, dbt) só confia no que está escrito aqui.
+Este documento define a estrutura, o significado e as
+validações dos dados gerados pelo aplicativo Quadrito.
 
+O contrato é compartilhado entre a aplicação, a API,
+o banco de dados operacional e o pipeline de dados,
+independentemente do ambiente de execução (local ou nuvem).
+
+As regras de negócio estão documentadas em
+[regras-de-negocio.md](regras-de-negocio.md).
 ---
 
 ## 1. Princípios
 
-1. **Só acrescenta.** Eventos nunca são alterados nem apagados. Corrigir algo é gerar um evento novo.
-2. **IDs nascem no celular.** Todo `evento_id`, `tarefa_id`, `sessao_id` e `habito_id` é um UUID gerado pelo app.
-3. **Tempo em UTC, com o fuso junto.** O horário é guardado em UTC (ISO 8601) e o fuso do aparelho vai ao lado, para que o pipeline reconstrua o dia local.
-4. **Exportação completa.** Cada arquivo exportado traz o histórico inteiro. Quem evita duplicatas é o pipeline, usando `evento_id` (carga idempotente).
-5. **Durações não são guardadas.** O app registra o que aconteceu; o tempo de cada sessão é calculado pelo pipeline.
+1. **Imutabilidade**: os eventos nunca são alterados nem apagados. Correções são realizadas por meio de novos eventos.
+2. **Identificadores únicos** Todo `evento_id`, `tarefa_id`, `sessao_id` e `tag_id` é um UUID gerado pelo app. A geração pelo próprio app possibilita a independência de um banco de dados específico.
+3. **Tempo em UTC, com o fuso junto** O horário é guardado em UTC (ISO 8601), acompanhados pelo contexto temporal do fuso IANA do dispositivo ('America/Sao_Paulo', por exemplo)
+4. **Idempotência** Um mesmo evento pode ser recebido mais de uma vez sem gerar registros duplicados, utilizando o `evento_id`.
+5. **Durações derivadas.** Os eventos brutos registram ações realizadas. As durações são calculadas a partir da reconstrução das sessões.
+6. **Integridade referencial** Os identificadores referenciados devem corresponder às entidades existentes. Mesmo que uma tarefa ou tag tenha sido excluída, sessões e eventos só fazem referência a IDs que existiram.
+7. **Versionamento**: a versão do contrato de dados muda cada vez que o contrato é alterado. Isso permite interpretar dados históricos.
+8. **Independência de infraestrutura**: a esterutura lógica e o registro dos eventos devem ser independentes da tecnologia de armazenamento e processamento, tanto em ambientes locais quanto em nuvem.
 
 ---
 
-## 2. Arquivo exportado
+## 2. Transporte e exportação de dados
 
-- Nome: `rotina_AAAA-MM-DD.json` (data local da exportação)
+### 2.1 Formato da exportação
+
+- Nome: `rotina_AAAA-MM-DD-HH-mm-ss.json` (nome e data da exportação)
+- Data do nome: data local da exportação
 - Formato: JSON
+- Codificação: UTF-8.
+- Conteúdo: histórico completo de eventos (full export) e horário da exportação em UTC.
+
+Exemplo:
 
 ```json
 {
   "exportado_em": "2026-10-24T20:30:00Z",
-  "eventos": [ { "...": "..." } ]
+  "eventos": [ { "...": "..." } ] 
 }
 ```
 
+## 2.2 Transporte
+
+Os eventos podem ser transportados por meio de arquivos JSON ou transmitidos para uma API.
+
+Independentemente do mecanismo de transporte, a estrutura lógica e o significado dos eventos devem ser preservados.
+
+## 2.3 Ingestão
+
+A ingestão pelo pipeline pode ocorrer a partir de arquivos JSON ou do banco de dados operacional.
+
+- Preservação dos registros brutos.
+- Idempotência, utilizando o evento_id como identificador para deduplicação.
+- Identificação da versão do esquema de cada evento.
+- Validação dos registros antes de sua disponibilização nas camadas tratadas.
+
+A extração dos dados pode ser completa ou incremental, sem alterar a estrutura lógica dos eventos.
+
 ---
 
-## 3. Colunas comuns a todo evento
+## 3. Campos comuns a todo evento
 
-| Coluna | Tipo | Obrigatória | Descrição |
+| Campo | Tipo | Obrigatório | Descrição |
 |---|---|---|---|
-| `evento_id` | UUID | sim | Identificador único do evento. Chave de deduplicação. |
-| `tipo` | texto | sim | Um dos tipos listados nas seções 4 e 6. |
-| `timestamp_utc` | texto ISO 8601 | sim | Momento do evento, em UTC. Ex.: `2026-10-24T14:05:00Z`. |
-| `fuso` | texto | sim | Fuso IANA do aparelho no momento do evento. Ex.: `America/Sao_Paulo`. |
-| `versao_esquema` | inteiro | sim | Versão deste contrato. Hoje: `1`. |
+| `evento_id` | UUID | Sim | Identificador único do evento e chave de deduplicação. |
+| `tipo` | String | Sim | Um dos tipos previsto no contrato (como `tarefa_criada` e `tag_criada`) |
+| `timestamp_utc` | String ISO 8601 | Sim | Momento do evento, em UTC com precisão de milissegundos (final Z), conforme seu tipo. Ex.: `2026-10-24T14:05:00.327Z`. |
+| `fuso` | String | Sim | Fuso IANA do aparelho no momento do evento. Ex.: `America/Sao_Paulo`. |
+| `versao_esquema` | Integer | Sim | Versão deste contrato.|
 
 ---
 
-## 4. Eventos do MVP: tarefas e sessões
+## 4. Tipos de eventos e campos específicos
+
+Cada tipo de evento possui um conjunto de campos específicos (payload), que complementam os campos comuns (event envelope) definidos na seção 3.
+
+Na representação JSON, os campos comuns e específicos são armazenados no mesmo nível hierárquico, exceto quando houver uma estrutura aninhada explicitamente definida.
+
+### 4.1 Eventos do MVP: tarefas, tags e sessões
 
 | Tipo | Quando acontece | Campos extras |
 |---|---|---|
-| `categoria_criada` | Você cria uma categoria nova | `categoria_id`, `nome` |
-| `categoria_arquivada` | Você exclui uma categoria | `categoria_id`, `nome` |
-| `tarefa_criada` | Você cria uma tarefa | `tarefa_id`, `nome` |
-| `tarefa_editada` | Você muda nome ou categoria | `tarefa_id`, `nome` (valores novos) |
-| `tarefa_arquivada` | Você arquiva a tarefa | `tarefa_id` |
-| `sessao_iniciada` | Você inicia o cronômetro | `tarefa_id`, `sessao_id` |
-| `sessao_pausada` | Você pausa | `sessao_id` |
-| `sessao_retomada` | Você retoma depois de pausar | `sessao_id` |
-| `sessao_finalizada` | Você encerra a sessão | `sessao_id` |
+| `tag_criada` | Uma tag é cadastrada | `tag_id`, `nome` |
+| `tag_arquivada` | Uma tag é arquivada | `tag_id` |
+| `tarefa_criada` | Uma tarefa é cadastrada | `tarefa_id`, `nome` |
+| `tarefa_editada` | Uma tarefa é renomeada | `tarefa_id`, `nome` |
+| `tarefa_arquivada` | Uma tarefa é arquivada | `tarefa_id` |
+| `sessao_iniciada` | O cronômetro é iniciado | `tarefa_id`, `sessao_id`, `tag_id` |
+| `sessao_pausada` | O cronômetro é pausado | `sessao_id` |
+| `sessao_retomada` | O cronômetro é retomado | `sessao_id` |
+| `sessao_finalizada` | Uma sessão é encerrada | `sessao_id` |
+| `sessao_cancelada` | Uma sessão é cancelada | `sessao_id` |
+| `sessao_corrigida` | Uma sessão finalizada é corrigida | `sessao_id`, `correcoes` |
+
+### 4.2 Dicionário de campos específicos
+
+
 
 ### Regras de sessão
 
