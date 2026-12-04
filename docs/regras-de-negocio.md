@@ -16,3 +16,4 @@ RN11 | Uma tarefa pode estar associada a uma ou nenhuma tag.
 RN12 | Uma tag pode estar associada a várias sessões.
 RN13 | Uma tag arquivada permanece associada às sessões históricas, mas não pode ser selecionada em novas sessões.
 RN14 | Uma tag vazia será representada por uma `tag_id: null`
+RN15 | A pausa e a finalização de uma sessão deve vir sempre após um início de sessão ou retomada de sessão

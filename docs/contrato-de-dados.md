@@ -92,18 +92,35 @@ Na representação JSON, os campos comuns e específicos são armazenados no mes
 | `tarefa_criada` | Uma tarefa é cadastrada | `tarefa_id`, `nome` |
 | `tarefa_editada` | Uma tarefa é renomeada | `tarefa_id`, `nome` |
 | `tarefa_arquivada` | Uma tarefa é arquivada | `tarefa_id` |
-| `sessao_iniciada` | O cronômetro é iniciado | `tarefa_id`, `sessao_id`, `tag_id` |
+| `sessao_iniciada` | O cronômetro é iniciado | `tarefa_id` (obrigatório), `sessao_id` (obrigatório), `tag_id` (opcional) |
 | `sessao_pausada` | O cronômetro é pausado | `sessao_id` |
 | `sessao_retomada` | O cronômetro é retomado | `sessao_id` |
-| `sessao_finalizada` | Uma sessão é encerrada | `sessao_id` |
+| `sessao_finalizada` | Uma sessão é encerrada, esteja ativa ou pausada | `sessao_id` |
 | `sessao_cancelada` | Uma sessão é cancelada | `sessao_id` |
-| `sessao_corrigida` | Uma sessão finalizada é corrigida | `sessao_id`, `correcoes` |
+| `sessao_corrigida` | Dados permitidos de uma sessão finalizada é corrigida | `sessao_id`, `correcoes` (objeto)|
 
-### 4.2 Dicionário de campos específicos
+### 4.2 Estrutura de `correcoes`
+
+```json
+{
+  "correcoes": {
+    "tarefa_id": "UUID-da-tarefa",
+    "tag_id": null,
+    "inicio_utc": "2026-10-24T14:15:00.000Z",
+    "fim_utc": "2026-10-24T15:30:00.000Z",
+    "eventos_temporais": [
+      {
+        "evento_id": "UUID-do-evento-de-pausa-ou-retomada",
+        "timestamp_utc_corrigido": "2026-10-24T14:35:00.000Z"
+      }
+    ]
+  }
+}
+```
 
 
 
-### Regras de sessão
+### 4.3 Regras de sessão
 
 - Sequência válida: `sessao_iniciada` → (`sessao_pausada` → `sessao_retomada`)* → `sessao_finalizada`.
 - **Proposta:** só uma sessão ativa por vez. Iniciar outra exige finalizar a atual.
@@ -111,6 +128,12 @@ Na representação JSON, os campos comuns e específicos são armazenados no mes
 - Sessão que cruza a meia-noite: o pipeline divide o tempo entre os dias, usando o `fuso` do evento.
 - Sessão sem `sessao_finalizada`: o pipeline marca como incompleta e não a conta nos totais.
 - Tarefa arquivada continua nos dados históricos; só deixa de aparecer para novas sessões.
+- Uma sessão finalizada pode receber correções sem alterar ou apagar os eventos originais.
+- Uma correção temporal de pausa ou retomada deve apontar para um evento_id da mesma sessão, cujo tipo original seja sessao_pausada ou sessao_retomada.
+- O horário corrigido substitui o horário original apenas na reconstrução efetiva da sessão. O evento bruto original permanece preservado.
+- Após aplicar as correções, a sequência inteira da sessão deve continuar válida: início, alternância entre pausa e retomada e finalização. Uma sessão pode ser finalizada enquanto está pausada, conforme a regra já prevista para o Quadrito.
+- A correção é inválida se produzir uma sequência temporal impossível, por exemplo, uma pausa antes do início ou uma retomada antes da pausa correspondente.
+- A duração é recalculada a partir dos horários efetivos. Não é armazenada como valor informado pela correção.
 
 ---
 
@@ -118,12 +141,16 @@ Na representação JSON, os campos comuns e específicos são armazenados no mes
 
 Estas regras viram testes (pytest, e depois testes do dbt ou Great Expectations):
 
-- `evento_id` não nulo e único após a carga.
-- `tipo` pertence à lista de tipos conhecidos.
-- `timestamp_utc` em formato válido e não no futuro distante.
-- `fuso` é um fuso IANA válido.
-- Todo evento de sessão tem `sessao_id`; todo `sessao_iniciada` tem `tarefa_id` existente.
-- Sequência de eventos de cada sessão respeita a seção 4.
+- `evento_id` não nulo e único após a carga;
+- `tipo` pertence à lista de tipos conhecidos;
+- `timestamp_utc` em formato válido e não no futuro distante;
+- `fuso` é um fuso IANA válido;
+- Todo evento de sessão tem `sessao_id`; todo `sessao_iniciada` tem `tarefa_id` existente;
+- Sequência de eventos de cada sessão respeita a seção 4;
+- cada `evento_id` citado em `eventos_temporais` existe e pertence à mesma `sessao_id`;
+- o evento apontado é uma pausa ou retomada, não outro tipo;
+- o horário corrigido é um timestamp UTC válido;
+-
 
 Eventos que falharem não são descartados em silêncio: vão para uma área de quarentena para análise.
 
