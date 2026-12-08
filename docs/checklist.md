@@ -15,7 +15,17 @@
 - [x] Passo 2: tela inicial (logo estática)
 - [x] Passo 4: navegação entre telas
 - [x] Passo 5: tela do cronômetro
-- [ ] Passo 6: sessões (iniciar/parar gera evento)
+- [ ] Passo 6: contrato de dados
+    [x] Confirmar o significado e a versão correta do esquema.
+    [x] Atualizar exemplos para UUIDs, timestamps e versão coerentes com o contrato.
+    [x] Completar o dicionário de campos de todos os eventos de tarefas, tags e sessões.
+    [x] Definir validação de nomes e transições de criação, edição e arquivamento.
+    [ ] Garantir que as regras de tarefa/tag não arquivadas estejam refletidas também nas validações.
+    [ ] Abranger empates de timestamp que afetem o estado de qualquer entidade, não apenas sessões.
+    [ ] Definir a semântica de eventos recebidos fora de ordem e do reprocessamento.
+    [ ] Revisar se início, pausa, retomada, finalização, cancelamento e correções têm sequências e efeitos definidos de forma consistente.
+    [ ] Confirmar que o formato do envelope de exportação e o dos eventos são coerentes, incluindo timestamps e versão.
+    [ ] Ter exemplos válidos que cubram pelo menos uma sessão sem pausa, uma sessão pausada e retomada, uma sessão finalizada pausada, uma cancelada e uma correção.
 - [ ] Passo 7: tela de categorias (criar e deletar)
 - [ ] Passo 8 : tela de gráficos (treemap e barras)
 
@@ -31,3 +41,4 @@
 # Lembretes
 
 - Fazer fade entre as telas (opcional, mas ficaria bonito)
+

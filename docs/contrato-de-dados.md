@@ -3,12 +3,9 @@
 **Versão do esquema:** 3
 **Escopo:** MVP (tarefas, tags e sessões) e Fase 2 (hábitos)
 
-Este documento define a estrutura, o significado e as
-validações dos dados gerados pelo aplicativo Quadrito.
+Este documento define a estrutura, o significado e as validações dos dados gerados pelo aplicativo Quadrito.
 
-O contrato é compartilhado entre a aplicação, a API,
-o banco de dados operacional e o pipeline de dados,
-independentemente do ambiente de execução (local ou nuvem).
+O contrato é compartilhado entre a aplicação, a API, o banco de dados operacional e o pipeline de dados, independentemente do ambiente de execução (local ou nuvem).
 
 As regras de negócio estão documentadas em
 [regras-de-negocio.md](regras-de-negocio.md).
@@ -88,6 +85,7 @@ Na representação JSON, os campos comuns e específicos são armazenados no mes
 | Tipo | Quando acontece | Campos extras |
 |---|---|---|
 | `tag_criada` | Uma tag é cadastrada | `tag_id`, `nome` |
+| `tag_editada` | Uma tag é editada | `tag_id`, `nome` |
 | `tag_arquivada` | Uma tag é arquivada | `tag_id` |
 | `tarefa_criada` | Uma tarefa é cadastrada | `tarefa_id`, `nome` |
 | `tarefa_editada` | Uma tarefa é renomeada | `tarefa_id`, `nome` |
@@ -99,7 +97,91 @@ Na representação JSON, os campos comuns e específicos são armazenados no mes
 | `sessao_cancelada` | Uma sessão é cancelada | `sessao_id` |
 | `sessao_corrigida` | Uma correção é registrada para uma sessão finalizada | `sessao_id`, `correcoes` (objeto)|
 
-### 4.2 Estrutura de `correcoes`
+### 4.2 Dicionário de campos dos eventos
+
+Essa seção define o que deve estar dentro do payload de cada evento, além dos campos comuns definidos na seção 3.
+
+### 4.2.1 Evento `tarefa_criada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `tarefa_id` | UUID | Sim | Não | Identificador da tarefa, gerado pelo app. Deve identificar essa tarefa de forma única. |
+| `nome` | String | Sim | Não | Nome atribuído à tarefa. Deve ser uma string válida. As regras de conteúdo e tamanho precisam ser definidas. |
+| `tag` | String | Não | Sim | Tag atribuído à sessão. Deve ser uma string válida. As regras de conteúdo e tamanho precisam ser definidas. |
+
+### 4.2.2 Evento `tarefa_editada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `tarefa_id` | UUID | Sim | Não | Identifica a tarefa cujo nome está sendo alterado. Deve corresponder a uma tarefa existente no histórico. |
+| `nome` | String | Sim | Não | Novo nome completo da tarefa. As regras de conteúdo e tamanho são as mesmas definidas para `tarefa_criada`. |
+
+### 4.2.3 Evento `tarefa_arquivada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `tarefa_id` | UUID | Sim | Não | Identifica a tarefa que está sendo arquivada. Deve corresponder a uma tarefa existente no histórico. |
+
+### 4.2.4 Evento `tag_criada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `tag_id` | UUID | Sim | Não | Identifica a tag criada. É gerado pelo app e identifica essa tag de forma única.|
+| `nome` | String | Sim | Não | Nome atribuído pelo usuário à tag. As regras de conteúdo e tamanho precisam ser definidas. |
+
+### 4.2.5 Evento `tag_editada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `tag_id` | UUID | Sim | Não | Identifica a tag cujo nome está sendo alterado. Deve corresponder a uma tag existente no histórico. |
+| `nome` | String | Sim | Não | Novo nome da tag.  As regras de conteúdo e tamanho são as mesmas definidas para `tag_criada`.|
+
+### 4.2.6 Evento `tag_arquivada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `tag_id` | UUID | Sim | Não | Identifica a tag que está sendo arquivada. Deve corresponder a uma tag existente no histórico.  |
+
+### 4.2.7 Evento `sessao_iniciada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `sessao_id` | UUID | Sim | Não | Identifica unicamente a sessão. É gerado pelo app. |
+| `tarefa_id` | UUID | Sim | Não | Identifica a tarefa associada à sessão. Deve corresponder a uma tarefa existente e não arquivada no momento do início. |
+| `tag_id` | UUID | Não | Não | Identifica a tag opcional associada à sessão. Se omitido, a sessão começa sem tag. Quando informado, deve corresponder a uma tag existente e não arquivada. |
+
+### 4.2.8 Evento `sessao_pausada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `sessao_id` | UUID | Sim | Não | Identifica a sessão à qual este evento de pausa pertence. Deve corresponder a uma sessão iniciada no histórico. |
+
+### 4.2.9 Evento `sessao_retomada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `sessao_id` | UUID | Sim | Não | Identifica a sessão à qual este evento de retomada pertence. Deve corresponder a uma sessão iniciada no histórico. |
+
+### 4.2.10 Evento `sessao_finalizada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `sessao_id` | UUID | Sim | Não | Identifica a sessão encerrada. Deve corresponder a uma sessão iniciada que ainda esteja aberta (contando tempo ou pausada ) e que não tenha sido finalizada nem cancelada. |
+
+### 4.2.11 Evento `sessao_cancelada`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `sessao_id` | UUID | Sim | Não | Identifica a sessão cancelada. Deve corresponder a uma sessão aberta (contando tempo ou pausada) que não tenha sido cancelada ou finalizada. |
+
+### 4.2.12 Evento `sessao_corrigida`
+
+| Campo | Tipo | Obrigatório | `null` permitido? | Significado e regras |
+|---|---|---|---|---|
+| `sessao_id` | UUID | Sim | Não | Identifica a sessão corrigida. Deve corresponder a uma sessão finalizada. |
+| `correcoes` | Objeto | Sim | Não | Contém pelo menos um campo a corrigir, conforme a estrutura definida para `correcoes`. Campos omitidos não alteram o valor efetivo da sessão. |
+
+### 4.3 Estrutura de `correcoes`
 
 `correcoes` é um objeto que contém apenas os campos a serem alterados. Campos omitidos não modificam o valor efetivo da sessão.
 
@@ -135,7 +217,8 @@ Cada item de `correcoes_horario_pausa_retomada` contém:
 }
 ```
 
-
+- O app não emite `sessao_corrigida` se todos os valores propostos em `correcoes` forem iguais aos valores efetivos atuais da sessão.
+- Quando uma correção incluir campos que não mudam o valor efetivo, o app omite esses campos e registra somente as alterações reais.
 
 ### 4.3 Regras de sessão
 
@@ -151,7 +234,7 @@ Cada item de `correcoes_horario_pausa_retomada` contém:
 - Uma sessão cancelada pode terminar enquanto está contando tempo ou pausada. Antes do cancelamento, seus eventos devem respeitar a mesma alternância válida entre início, pausa e retomada; não é necessário retomá-la ou finalizá-la antes de cancelar.
 - Arquivar uma tarefa ou tag não cancela sessões existentes nem altera suas referências históricas. O arquivamento impede apenas o uso da entidade em novas sessões.
 - Somente uma sessão finalizada pode receber correções. A correção é registrada como um novo evento e não altera nem apaga os eventos originais. Sessões canceladas não podem receber correções.
-- Cada correção de horário de pausa ou retomada deve referenciar, pelo   `evento_id`, um evento original existente da mesma `sessao_id`. O evento referenciado deve ser do tipo `sessao_pausada` ou `sessao_retomada`. A correção informa um novo horário efetivo, mas não altera o evento original.
+- Cada correção de horário de pausa ou retomada deve referenciar, pelo `evento_id`, um evento original existente da mesma `sessao_id`. O evento referenciado deve ser do tipo `sessao_pausada` ou `sessao_retomada`. A correção informa um novo horário efetivo, mas não altera o evento original.
 - Uma correção válida não altera o evento original. Na reconstrução da sessão, usa-se o horário efetivo informado pela correção; o evento bruto original permanece preservado com seu horário original.
 - Os eventos `sessao_corrigida` são processados pela ordem de `timestamp_utc`. Cada correção altera somente os campos informados; campos omitidos mantêm seus valores efetivos anteriores. Para um mesmo dado corrigido, prevalece a correção válida mais recente.
 - `correcoes` deve conter pelo menos um campo a corrigir.
@@ -163,25 +246,60 @@ Cada item de `correcoes_horario_pausa_retomada` contém:
 - Uma correção que coloque uma pausa antes do início, uma retomada antes da pausa correspondente ou um evento temporal depois da finalização é inválida. O evento de correção não é aplicado e é encaminhado à quarentena; a última versão válida da sessão é preservada.
 - Os horários efetivos dos eventos de uma sessão devem ser estritamente crescentes. Como os timestamps têm precisão de milissegundos, eventos consecutivos devem diferir por pelo menos 1 milissegundo; horários iguais são inválidos.
 - `sessao_finalizada` e `sessao_cancelada` encerram o ciclo de vida da sessão. Depois desses eventos, não são aceitos novos eventos de pausa,   retomada, finalização ou cancelamento. Uma sessão finalizada pode receber `sessao_corrigida`, conforme as regras desta seção.
+- Uma tarefa arquivada não pode ser atribuída a uma nova sessão nem informada como `tarefa_id` em uma correção. O arquivamento não altera a tarefa já registrada em sessões históricas.
 
 ---
 
-## 5. Validações que o pipeline fará
+## 5. Validações do pipeline 
 
-Estas regras viram testes (pytest, e depois testes do dbt ou Great Expectations):
 
-- `evento_id` não nulo e único após a carga;
-- `tipo` pertence  lista de tipos conhecidos;
-- `timestamp_utc` em formato válido e não no futuro distante;
-- `fuso` é um fuso IANA válido;
-- Todo evento de sessão tem `sessao_id`; todo `sessao_iniciada` tem `tarefa_id` existente;
-- Sequência de eventos de cada sessão respeita a seção 4;
-- cada `evento_id` citado em `correcoes_horario_pausa_retomada` existe e pertence à mesma `sessao_id`;
-- o evento apontado é uma pausa ou retomada, não outro tipo;
-- o horário corrigido é um timestamp UTC válido;
--
+### 5.1 Validações gerais dos eventos
+
+- `evento_id` é obrigatório e contém um UUID válido;
+- A ingestão é idempotente: na camada deduplicada, receber novamente um evento com o mesmo `evento_id` e o mesmo conteúdo não cria uma duplicata. Se o mesmo `evento_id` for recebido com conteúdo diferente, o registro é tratado como conflito e encaminhado à quarentena. A preservação dos dados brutos segue a regra de ingestão da seção 2.3.
+- `tipo` pertence à lista de tipos definida para a `versao_esquema` informada.
+- `versao_esquema` é obrigatória e corresponde a uma versão reconhecida pelo pipeline.
+- `timestamp_utc` é uma data e hora válida em UTC, termina em `Z` e segue o formato definido na seção 3, incluindo três casas decimais para milissegundos.
+- `fuso` é um identificador de fuso IANA válido.
+- Os campos obrigatórios e seus tipos correspondem à definição do tipo de evento na seção 4.
 
 Eventos que falharem não são descartados em silêncio: vão para uma área de quarentena para análise.
+
+### 5.2 Validações de referências e sessões
+
+- Todo evento de sessão contém um `sessao_id` válido, no formato UUID.
+- Cada `sessao_id` corresponde a exatamente um evento `sessao_iniciada`.
+- Todo `sessao_iniciada` contém um `tarefa_id` que referencia uma  tarefa existente no histórico.
+- Se `tag_id` for informado em `sessao_iniciada`, ele referencia uma tag existente no histórico. O campo pode ser omitido.
+- As referências a tarefas e tags arquivadas continuam válidas para eventos históricos. O arquivamento impede seu uso em novas sessões, mas não invalida referências anteriores.
+- Os eventos de cada sessão respeitam a sequência de estados definida na seção 4.3. Uma sessão finalizada ou cancelada não recebe novos eventos de pausa, retomada, finalização ou cancelamento.
+- `sessao_corrigida` referencia uma sessão finalizada. Sessões canceladas não podem receber correções.
+- Cada item de `correcoes_horario_pausa_retomada` referencia, pelo `evento_id`, um evento existente da mesma sessão, originalmente do tipo `sessao_pausada` ou `sessao_retomada`.
+- Dentro de um mesmo evento `sessao_corrigida`, um `evento_id` não pode aparecer mais de uma vez em `correcoes_horario_pausa_retomada`.
+- Os campos de correção `tarefa_id` e `tag_id`, quando informados, seguem a estrutura e as regras da seção 4.2. `tag_id: null` significa remover a tag; um `tag_id` informado referencia uma tag existente no histórico.
+- Depois de aplicar cada `sessao_corrigida`, a linha do tempo efetiva da sessão continua válida, incluindo a sequência dos estados e a  ordem cronológica estritamente crescente dos horários efetivos.
+- Se uma correção tornar a sessão inválida, ela não é aplicada e é encaminhada à quarentena; a última reconstrução válida da sessão é  preservada.
+- Uma tag arquivada pode continuar referenciada por sessões históricas.   Porém, não pode ser selecionada em uma nova sessão nem atribuída por uma correção. Se `tag_id` estiver omitido na correção, a tag atual da sessão é mantida; `tag_id: null` remove a tag.
+- Quando `tag_id` é informado em `sessao_iniciada` ou em uma correção, ele deve referenciar uma tag existente e não arquivada no momento em que a sessão é iniciada ou a correção é registrada.
+- Ao reconstruir o estado global das sessões em ordem de `timestamp_utc`, nunca pode haver mais de uma sessão aberta ao mesmo tempo. Uma sessão fica aberta desde `sessao_iniciada` até  `sessao_finalizada` ou `sessao_cancelada`.
+- Um evento `sessao_iniciada` é inválido se outra sessão ainda estiver aberta. O evento inválido é encaminhado à quarentena.
+- `sessao_corrigida` é inválido quando nenhum dos valores informados altera o estado efetivo da sessão.
+
+### 5.3 Validações de tarefas e tags
+(Proposta para a versão 4 do esquema)
+
+- `nome`, em eventos de criação e edição de tarefas e tags, é uma string não nula que, depois da remoção dos espaços em branco do início e do fim, contém entre 1 e 80 pontos de código Unicode.
+- `tarefa_id` em `tarefa_criada` e `tag_id` em `tag_criada` não foram usados anteriormente para criar outra entidade do mesmo tipo.
+- `tarefa_editada` referencia uma tarefa criada anteriormente e não  arquivada no momento do evento.
+- `tag_editada` referencia uma tag criada anteriormente e não arquivada no momento do evento.
+- `tarefa_arquivada` referencia uma tarefa criada anteriormente e ainda
+  não arquivada.
+- `tag_arquivada` referencia uma tag criada anteriormente e ainda não arquivada.
+- Eventos de edição ou arquivamento sem uma criação correspondente, ou incompatíveis com o estado da entidade, são inválidos e encaminhados à quarentena.
+- Nomes repetidos em entidades diferentes são permitidos e não constituem motivo de quarentena.
+- `tarefa_editada` só é emitido quando o novo nome, após a remoção de espaços em branco nas extremidades, for diferente do nome efetivo atual da tarefa. Se os nomes forem iguais, o app não emite o evento.
+- `tag_editada` só é emitido quando o novo nome, após a remoção de espaços em branco nas extremidades, for diferente do nome efetivo atual da tag. Se os nomes forem iguais, o app não emite o evento.
+- `tarefa_editada` e `tag_editada` são inválidos quando o nome informado, após a normalização definida no contrato, é igual ao nome efetivo atual da entidade.
 
 ---
 
