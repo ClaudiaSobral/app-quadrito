@@ -97,20 +97,37 @@ Na representação JSON, os campos comuns e específicos são armazenados no mes
 | `sessao_retomada` | O cronômetro é retomado | `sessao_id` |
 | `sessao_finalizada` | Uma sessão é encerrada, esteja ativa ou pausada | `sessao_id` |
 | `sessao_cancelada` | Uma sessão é cancelada | `sessao_id` |
-| `sessao_corrigida` | Dados permitidos de uma sessão finalizada é corrigida | `sessao_id`, `correcoes` (objeto)|
+| `sessao_corrigida` | Uma correção é registrada para uma sessão finalizada | `sessao_id`, `correcoes` (objeto)|
 
 ### 4.2 Estrutura de `correcoes`
 
+`correcoes` é um objeto que contém apenas os campos a serem alterados. Campos omitidos não modificam o valor efetivo da sessão.
+
+| Campo | Tipo | Obrigatório dentro de `correcoes` | Significado |
+|---|---|---|---|
+| `tarefa_id` | UUID | Não | Define a tarefa correta da sessão. |
+| `tag_id` | UUID ou `null` | Não | Define ou troca a tag. `null` remove a tag; se omitido, mantém a tag atual. |
+| `inicio_utc_corrigido` | Timestamp UTC | Não | Define o horário efetivo corrigido do início da sessão. |
+| `fim_utc_corrigido` | Timestamp UTC | Não | Define o horário efetivo corrigido do fim da sessão. |
+| `correcoes_horario_pausa_retomada` | Array de objetos | Não | Corrige horários de eventos originais de pausa ou retomada. |
+
+Cada item de `correcoes_horario_pausa_retomada` contém:
+
+| Campo | Tipo | Obrigatório | Significado |
+|---|---|---|---|
+| `evento_id` | UUID | Sim | Identifica o evento original de pausa ou retomada corrigido. |
+| `timestamp_utc_corrigido` | Timestamp UTC | Sim | Define o horário efetivo corrigido desse evento. |
+
+`correcoes` deve conter pelo menos um campo a corrigir. Uma correção não altera nem apaga os eventos originais. O horário do evento `sessao_corrigida` indica quando a correção foi registrada; os valores com sufixo `_corrigido` indicam os horários efetivos usados na reconstrução da sessão. `inicio_utc_corrigido` substitui, para a reconstrução da sessão, o horário efetivo do evento `sessao_iniciada`. `fim_utc_corrigido` substitui o horário efetivo do evento `sessao_finalizada`. Os horários originais permanecem preservados nos eventos brutos.
+ 
 ```json
 {
   "correcoes": {
-    "tarefa_id": "UUID-da-tarefa",
     "tag_id": null,
-    "inicio_utc": "2026-10-24T14:15:00.000Z",
-    "fim_utc": "2026-10-24T15:30:00.000Z",
-    "eventos_temporais": [
+    "inicio_utc_corrigido": "2026-10-24T14:15:00.000Z",
+    "correcoes_horario_pausa_retomada": [
       {
-        "evento_id": "UUID-do-evento-de-pausa-ou-retomada",
+        "evento_id": "UUID-do-evento-original-de-pausa",
         "timestamp_utc_corrigido": "2026-10-24T14:35:00.000Z"
       }
     ]
@@ -122,18 +139,30 @@ Na representação JSON, os campos comuns e específicos são armazenados no mes
 
 ### 4.3 Regras de sessão
 
-- Sequência válida: `sessao_iniciada` → (`sessao_pausada` → `sessao_retomada`)* → `sessao_finalizada`.
-- **Proposta:** só uma sessão ativa por vez. Iniciar outra exige finalizar a atual.
-- Tempo da sessão = soma dos intervalos ativos (início até pausa, retomada até pausa ou fim).
-- Sessão que cruza a meia-noite: o pipeline divide o tempo entre os dias, usando o `fuso` do evento.
-- Sessão sem `sessao_finalizada`: o pipeline marca como incompleta e não a conta nos totais.
-- Tarefa arquivada continua nos dados históricos; só deixa de aparecer para novas sessões.
-- Uma sessão finalizada pode receber correções sem alterar ou apagar os eventos originais.
-- Uma correção temporal de pausa ou retomada deve apontar para um evento_id da mesma sessão, cujo tipo original seja sessao_pausada ou sessao_retomada.
-- O horário corrigido substitui o horário original apenas na reconstrução efetiva da sessão. O evento bruto original permanece preservado.
-- Após aplicar as correções, a sequência inteira da sessão deve continuar válida: início, alternância entre pausa e retomada e finalização. Uma sessão pode ser finalizada enquanto está pausada, conforme a regra já prevista para o Quadrito.
-- A correção é inválida se produzir uma sequência temporal impossível, por exemplo, uma pausa antes do início ou uma retomada antes da pausa correspondente.
-- A duração é recalculada a partir dos horários efetivos. Não é armazenada como valor informado pela correção.
+- Sequência válida para uma sessão finalizada:
+  `sessao_iniciada` → (`sessao_pausada` → `sessao_retomada`)* →
+  (`sessao_pausada` opcional) → `sessao_finalizada`.
+- O app permite no máximo uma sessão aberta por vez. Uma sessão está aberta desde `sessao_iniciada` até ser `sessao_finalizada` ou `sessao_cancelada`, esteja ela contando tempo ou pausada.
+- Para iniciar outra sessão, a sessão aberta deve ser finalizada ou cancelada.
+- O tempo contado é a soma dos intervalos ativos: do início à primeira   pausa, se houver; de cada retomada à pausa seguinte; e, se a sessão for finalizada enquanto estiver contando, da última retomada — ou do início, se não tiver havido pausa — até a finalização. O tempo pausado não é contabilizado.
+- Sessão que cruza a meia-noite: para distribuir o tempo entre os dias locais, o pipeline converte os horários efetivos de início, pausa, retomada e fim usando o fuso IANA registrado no evento `sessao_iniciada`. Se a sessão cruzar a meia-noite nesse fuso, o tempo ativo é dividido entre as datas locais correspondentes.
+- Uma sessão iniciada que não tenha sido finalizada nem cancelada é considerada incompleta e não entra nos totais de sessões finalizadas.
+- `sessao_cancelada` encerra uma sessão sem incluí-la nos totais; seus eventos permanecem preservados no histórico. A sessão pode ser cancelada tanto enquanto conta tempo quanto enquanto está pausada.
+- Uma sessão cancelada pode terminar enquanto está contando tempo ou pausada. Antes do cancelamento, seus eventos devem respeitar a mesma alternância válida entre início, pausa e retomada; não é necessário retomá-la ou finalizá-la antes de cancelar.
+- Arquivar uma tarefa ou tag não cancela sessões existentes nem altera suas referências históricas. O arquivamento impede apenas o uso da entidade em novas sessões.
+- Somente uma sessão finalizada pode receber correções. A correção é registrada como um novo evento e não altera nem apaga os eventos originais. Sessões canceladas não podem receber correções.
+- Cada correção de horário de pausa ou retomada deve referenciar, pelo   `evento_id`, um evento original existente da mesma `sessao_id`. O evento referenciado deve ser do tipo `sessao_pausada` ou `sessao_retomada`. A correção informa um novo horário efetivo, mas não altera o evento original.
+- Uma correção válida não altera o evento original. Na reconstrução da sessão, usa-se o horário efetivo informado pela correção; o evento bruto original permanece preservado com seu horário original.
+- Os eventos `sessao_corrigida` são processados pela ordem de `timestamp_utc`. Cada correção altera somente os campos informados; campos omitidos mantêm seus valores efetivos anteriores. Para um mesmo dado corrigido, prevalece a correção válida mais recente.
+- `correcoes` deve conter pelo menos um campo a corrigir.
+- Se `correcoes_horario_pausa_retomada` estiver presente, deve conter  pelo menos um item.
+- Dentro do mesmo evento `sessao_corrigida`, cada `evento_id` pode   aparecer no máximo uma vez em `correcoes_horario_pausa_retomada`. O mesmo evento original pode ser corrigido novamente em outro evento  `sessao_corrigida`, conforme as regras de precedência da seção 4.3.
+- Cada evento `sessao_corrigida` é aplicado por inteiro. Se suas alterações tornarem a sessão inválida, o evento não é aplicado e é encaminhado à quarentena; a última versão válida da sessão é preservada.
+- Se correções da mesma sessão tiverem o mesmo `timestamp_utc` e a ordem entre elas puder afetar o resultado, a ambiguidade é encaminhada à quarentena.
+- Após aplicar cada evento `sessao_corrigida`, o pipeline valida a linha do tempo efetiva completa da sessão. A ordem dos eventos deve continuar respeitando a sequência de estados definida nesta seção, e os horários efetivos devem estar em ordem cronológica: início, pausas e retomadas, e finalização.
+- Uma correção que coloque uma pausa antes do início, uma retomada antes da pausa correspondente ou um evento temporal depois da finalização é inválida. O evento de correção não é aplicado e é encaminhado à quarentena; a última versão válida da sessão é preservada.
+- Os horários efetivos dos eventos de uma sessão devem ser estritamente crescentes. Como os timestamps têm precisão de milissegundos, eventos consecutivos devem diferir por pelo menos 1 milissegundo; horários iguais são inválidos.
+- `sessao_finalizada` e `sessao_cancelada` encerram o ciclo de vida da sessão. Depois desses eventos, não são aceitos novos eventos de pausa,   retomada, finalização ou cancelamento. Uma sessão finalizada pode receber `sessao_corrigida`, conforme as regras desta seção.
 
 ---
 
@@ -142,12 +171,12 @@ Na representação JSON, os campos comuns e específicos são armazenados no mes
 Estas regras viram testes (pytest, e depois testes do dbt ou Great Expectations):
 
 - `evento_id` não nulo e único após a carga;
-- `tipo` pertence à lista de tipos conhecidos;
+- `tipo` pertence  lista de tipos conhecidos;
 - `timestamp_utc` em formato válido e não no futuro distante;
 - `fuso` é um fuso IANA válido;
 - Todo evento de sessão tem `sessao_id`; todo `sessao_iniciada` tem `tarefa_id` existente;
 - Sequência de eventos de cada sessão respeita a seção 4;
-- cada `evento_id` citado em `eventos_temporais` existe e pertence à mesma `sessao_id`;
+- cada `evento_id` citado em `correcoes_horario_pausa_retomada` existe e pertence à mesma `sessao_id`;
 - o evento apontado é uma pausa ou retomada, não outro tipo;
 - o horário corrigido é um timestamp UTC válido;
 -
