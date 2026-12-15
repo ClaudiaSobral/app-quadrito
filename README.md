@@ -35,6 +35,9 @@ docker build -t quadrito-pipeline .
 docker run --rm quadrito-pipeline
 ```
 
+## Desafios técnicos encontrados
+- A arquitetura escolhida inicialmente, React + Vite, se provou equivocada, pois a aplicação será utilizada principalmente na versão mobile. Futuramente, a aplicação será redesenhada para atender essa necessidade: provavelmente utilizando React Expo.
+- A pipeline de dados acabou se tornando um produto secundário da aplicação. Ela não é necessária para a aplicação funcionar, mas é uma feature interessante.
 
 ## Foco atual: pipeline de dados
 
