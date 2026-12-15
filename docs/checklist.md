@@ -24,8 +24,8 @@
     [x] Abranger empates de timestamp que afetem o estado de qualquer entidade, não apenas sessões.
     [x] Definir a semântica de eventos recebidos fora de ordem e do reprocessamento.
     [x] Revisar se início, pausa, retomada, finalização, cancelamento e correções têm sequências e efeitos definidos de forma consistente.
-    [ ] Confirmar que o formato do envelope de exportação e o dos eventos são coerentes, incluindo timestamps e versão.
-    [ ] Ter exemplos válidos que cubram pelo menos uma sessão sem pausa, uma sessão pausada e retomada, uma sessão finalizada pausada, uma cancelada e uma correção.
+    [x] Confirmar que o formato do envelope de exportação e o dos eventos são coerentes, incluindo timestamps e versão.
+    [x] Ter exemplos válidos que cubram pelo menos uma sessão sem pausa, uma sessão pausada e retomada, uma sessão finalizada pausada, uma cancelada e uma correção.
 - [ ] Passo 7: tela de categorias (criar e deletar)
 - [ ] Passo 8 : tela de gráficos (treemap e barras)
 
@@ -35,9 +35,10 @@
 - [ ] Backup local e na nuvem
 
 ## Dúvidas e bloqueios
+- A decisão de arquitetura inicial pode 
 
 ## Decisões
-
+- Foi decidido trocar a base do protótipo de React + Vite para React Native Expo. Boa parte do protótipo pode não ser aproveitada.
 # Lembretes
 
 - Fazer fade entre as telas (opcional, mas ficaria bonito)
