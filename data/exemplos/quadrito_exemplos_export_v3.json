@@ -1,0 +1,73 @@
+{
+    "exportado_em": "2026-10-24T20:30:00.000Z",
+    "eventos": [
+      {
+        "evento_id": "550e8400-e29b-41d4-a716-446655440101",
+        "tipo": "tarefa_criada",
+        "timestamp_utc": "2026-10-24T13:50:00.000Z",
+        "fuso": "America/Sao_Paulo",
+        "versao_esquema": 3,
+        "tarefa_id": "550e8400-e29b-41d4-a716-446655440001",
+        "nome": "Estudar PySpark"
+      },
+      {
+        "evento_id": "550e8400-e29b-41d4-a716-446655440102",
+        "tipo": "tag_criada",
+        "timestamp_utc": "2026-10-24T13:51:00.000Z",
+        "fuso": "America/Sao_Paulo",
+        "versao_esquema": 3,
+        "tag_id": "550e8400-e29b-41d4-a716-446655440002",
+        "nome": "Estudo"
+      },
+      {
+        "evento_id": "550e8400-e29b-41d4-a716-446655440103",
+        "tipo": "sessao_iniciada",
+        "timestamp_utc": "2026-10-24T14:00:00.000Z",
+        "fuso": "America/Sao_Paulo",
+        "versao_esquema": 3,
+        "sessao_id": "550e8400-e29b-41d4-a716-446655440201",
+        "tarefa_id": "550e8400-e29b-41d4-a716-446655440001",
+        "tag_id": "550e8400-e29b-41d4-a716-446655440002"
+      },
+      {
+        "evento_id": "550e8400-e29b-41d4-a716-446655440104",
+        "tipo": "sessao_pausada",
+        "timestamp_utc": "2026-10-24T14:10:00.000Z",
+        "fuso": "America/Sao_Paulo",
+        "versao_esquema": 3,
+        "sessao_id": "550e8400-e29b-41d4-a716-446655440201"
+      },
+      {
+        "evento_id": "550e8400-e29b-41d4-a716-446655440105",
+        "tipo": "sessao_retomada",
+        "timestamp_utc": "2026-10-24T14:15:00.000Z",
+        "fuso": "America/Sao_Paulo",
+        "versao_esquema": 3,
+        "sessao_id": "550e8400-e29b-41d4-a716-446655440201"
+      },
+      {
+        "evento_id": "550e8400-e29b-41d4-a716-446655440106",
+        "tipo": "sessao_finalizada",
+        "timestamp_utc": "2026-10-24T14:25:00.000Z",
+        "fuso": "America/Sao_Paulo",
+        "versao_esquema": 3,
+        "sessao_id": "550e8400-e29b-41d4-a716-446655440201"
+      },
+      {
+        "evento_id": "550e8400-e29b-41d4-a716-446655440107",
+        "tipo": "sessao_corrigida",
+        "timestamp_utc": "2026-10-24T14:30:00.000Z",
+        "fuso": "America/Sao_Paulo",
+        "versao_esquema": 3,
+        "sessao_id": "550e8400-e29b-41d4-a716-446655440201",
+        "correcoes": {
+          "correcoes_horario_pausa_retomada": [
+            {
+              "evento_id": "550e8400-e29b-41d4-a716-446655440104",
+              "timestamp_utc_corrigido": "2026-10-24T14:11:00.000Z"
+            }
+          ]
+        }
+      }
+    ]
+  }
